@@ -9,8 +9,8 @@ A hands-on, locally runnable reliability lab. Inject a regional failure, observe
 Requirements: Node.js 20+
 
 ```bash
-npm test
-npm run check
+npm test        # 15 tests: cluster unit tests + HTTP integration tests
+npm run check   # syntax-check server, cluster and browser code
 npm start
 ```
 
@@ -43,13 +43,18 @@ docker run --rm -p 4173:4173 aurora-reliability-lab
 | POST | `/api/traffic` | Generate synthetic traffic sample |
 | POST | `/api/reset` | Reset experiment state |
 
+Errors are JSON (`{"error": "..."}`) with meaningful statuses: `404`
+unknown region/route, `405` wrong method on a known route, `409`
+invalid state transition (e.g. failing an already-offline region, or
+generating traffic during a full outage), `413` oversized body.
+
 ## Engineering concepts
 - Health-state transitions and failure injection
 - Primary/standby roles and deterministic failover selection
 - Incident lifecycle and recovery
 - Operational metrics and event history
 - API error semantics and automated tests
-- Containerization and CI workflow
+- Containerization (Dockerfile)
 
 ## Architecture
 See [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) for design choices, invariants, limitations, and a production evolution plan.
