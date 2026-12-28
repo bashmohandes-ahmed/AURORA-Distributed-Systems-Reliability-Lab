@@ -31,8 +31,10 @@ export class Cluster {
       totalErrors: this.totalErrors,
       errorRate: Number((this.totalErrors / Math.max(1,this.totalRequests) * 100).toFixed(3)),
       uptimeSeconds: Math.floor((Date.now()-this.startedAt)/1000),
-      events: this.events,
-      incidents: this.incidents
+      // Copies, not references: callers must not be able to mutate
+      // cluster internals through a snapshot.
+      events: this.events.map(e => ({...e})),
+      incidents: this.incidents.map(i => ({...i}))
     };
   }
   failRegion(id) {
@@ -43,6 +45,7 @@ export class Cluster {
     this.record("critical", `${region.name} became unavailable`, "Health checks failed. Traffic redistribution started.");
     const incident={id:`INC-${String(this.nextIncident++).padStart(3,"0")}`,region:id,status:"open",openedAt:new Date().toISOString(),summary:`Regional outage in ${region.name}`};
     this.incidents.unshift(incident);
+    this.incidents = this.incidents.slice(0, 40);
     if(region.role==="primary") {
       region.role="standby";
       const candidate=this.regions.filter(r=>r.healthy).sort((a,b)=>a.latency-b.latency)[0];
@@ -65,6 +68,9 @@ export class Cluster {
     return this.snapshot();
   }
   simulateTraffic() {
+    if (!this.regions.some(r => r.healthy)) {
+      throw Object.assign(new Error("No healthy region can serve traffic"), {status: 409});
+    }
     this.totalRequests += 180 + Math.floor(Math.random()*320);
     this.totalErrors += Math.floor(Math.random()*3);
     for(const r of this.regions) if(r.healthy) {

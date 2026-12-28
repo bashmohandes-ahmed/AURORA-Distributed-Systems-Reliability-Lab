@@ -36,3 +36,31 @@ test("all regions can fail and cluster reports outage",()=>{
   assert.equal(c.snapshot().status,"outage");
   assert.equal(c.snapshot().availability,0);
 });
+
+test("snapshot is isolated from cluster internals",()=>{
+  const c=new Cluster(), s=c.snapshot();
+  s.regions[0].healthy=false;
+  s.events.length=0;
+  s.incidents.push({id:"fake"});
+  const fresh=c.snapshot();
+  assert.equal(fresh.regions[0].healthy,true);
+  assert.ok(fresh.events.length>0);
+  assert.equal(fresh.incidents.length,0);
+});
+test("outage has no primary and rejects traffic",()=>{
+  const c=new Cluster();
+  c.failRegion("us-east"); c.failRegion("eu-west"); c.failRegion("ap-south");
+  assert.equal(c.snapshot().primaryRegion,null);
+  assert.throws(()=>c.simulateTraffic(),/No healthy region/);
+});
+test("restoring an already healthy region is rejected",()=>{
+  const c=new Cluster();
+  assert.throws(()=>c.restoreRegion("eu-west"),/already healthy/);
+  assert.throws(()=>c.restoreRegion("moon-base"),/Unknown region/);
+});
+test("traffic simulation only grows counters",()=>{
+  const c=new Cluster(), before=c.snapshot();
+  const after=c.simulateTraffic();
+  assert.ok(after.totalRequests>before.totalRequests);
+  assert.ok(after.errorRate>=0 && after.errorRate<=100);
+});
